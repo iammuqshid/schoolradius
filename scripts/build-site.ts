@@ -1,0 +1,407 @@
+/**
+ * npm run build: builds the whole static website into dist/, ready for any static host
+ * (Cloudflare Pages, Netlify, GitHub Pages…). No server is needed.
+ *
+ *   1. writes public/data/schools.json from data/schools.db (the app searches it in the browser)
+ *   2. builds the map app with Vite
+ *   3. writes a page for every school and district, the about/privacy/contact/terms pages,
+ *      sitemap.xml, robots.txt, ads.txt and Cloudflare _headers
+ *
+ * Settings come from .env (see .env.example): SITE_URL, CONTACT_EMAIL, VITE_ADSENSE_CLIENT,
+ * VITE_ADSENSE_SLOT_PAGE.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, loadEnv } from 'vite';
+import { openDatabase } from '../src/tools/db';
+import { exportDataset } from '../src/tools/exportData';
+import { BRAND } from '../src/shared/brand';
+import { PROVINCE_DISTRICTS } from '../src/shared/constants';
+import { SchoolIndex, districtPath, schoolPath, type Dataset } from '../src/shared/dataset';
+import { formatDistance, gradeLabel, mediumLabel } from '../src/shared/format';
+import type { School } from '../src/shared/types';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+const env = loadEnv('production', root, '');
+const SITE = (env.SITE_URL || 'https://schoolradius.lk').replace(/\/$/, '');
+const CONTACT = env.CONTACT_EMAIL || BRAND.contact.email;
+const AD_CLIENT = env.VITE_ADSENSE_CLIENT || '';
+const AD_SLOT_PAGE = env.VITE_ADSENSE_SLOT_PAGE || '';
+const YEAR = new Date().getFullYear();
+
+/* ------------------------------------------------------------------ helpers */
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const num = (n: number) => n.toLocaleString('en-US');
+const write = (path: string, html: string) => {
+  const file = path.endsWith('/') ? join(dist, path, 'index.html') : join(dist, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, html);
+};
+const typeWord = (s: School) => (s.schoolType ? s.schoolType : 'Government');
+const area = (s: School) => s.city || s.address?.split(',').pop()?.trim() || s.district || '';
+const genderWord = (s: School) =>
+  s.gender === 'Boys' ? "boys' school" : s.gender === 'Girls' ? "girls' school" : s.gender === 'Mixed' ? 'mixed school' : null;
+
+function adUnit() {
+  if (!AD_CLIENT || !AD_SLOT_PAGE) return '';
+  return `<aside class="ad" aria-label="Advertisement"><span class="ad__label">Advertisement</span>
+<ins class="adsbygoogle" style="display:block" data-ad-client="${esc(AD_CLIENT)}" data-ad-slot="${esc(AD_SLOT_PAGE)}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+<script>(adsbygoogle = window.adsbygoogle || []).push({});</script></aside>`;
+}
+
+function page(opts: { path: string; title: string; description: string; body: string; jsonLd?: object[]; noindex?: boolean }) {
+  const url = `${SITE}${opts.path}`;
+  const ld = (opts.jsonLd ?? []).map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(opts.title)}</title>
+<meta name="description" content="${esc(opts.description)}">
+<link rel="canonical" href="${esc(url)}">
+${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
+<meta name="theme-color" content="#ffffff">
+<script>${THEME_HEAD}</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(BRAND.name)}">
+<meta property="og:title" content="${esc(opts.title)}">
+<meta property="og:description" content="${esc(opts.description)}">
+<meta property="og:url" content="${esc(url)}">
+<meta property="og:image" content="${SITE}/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/pages.css">
+${AD_CLIENT ? `<meta name="google-adsense-account" content="${esc(AD_CLIENT)}">\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${esc(AD_CLIENT)}" crossorigin="anonymous"></script>` : ''}
+${ld}
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/favicon.svg" width="32" height="32" alt=""><span>${esc(BRAND.name)}</span></a>
+  <span class="top__actions">
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch to dark mode"></button>
+    <a class="cta" href="/">Open the map</a>
+  </span>
+</header>
+<main class="wrap">
+${opts.body}
+</main>
+<footer class="foot">
+  <nav><a href="/districts/">All districts</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a><a href="${BRAND.repo}" rel="noopener">GitHub</a></nav>
+  <p>School list: Ministry of Education, Sri Lanka (2024 school census). School locations: <a href="https://giga.global/">Giga</a> (UNICEF &amp; ITU, CC BY 4.0) and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. ${esc(BRAND.name)} is an independent site, not affiliated with the Ministry of Education.</p>
+  <p>© ${YEAR} ${esc(BRAND.owner)}. ${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</p>
+</footer>
+<script>${THEME_TOGGLE}</script>
+</body>
+</html>
+`;
+}
+
+/** Same light/dark choice as the map app (localStorage "theme"), applied before the page draws. */
+const THEME_HEAD = `(function(){var t=null;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(t==='dark')document.querySelector('meta[name="theme-color"]').setAttribute('content','#16181d')})();`;
+const SUN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+const THEME_TOGGLE = `(function(){var b=document.getElementById('theme-btn'),r=document.documentElement;function draw(){var d=r.dataset.theme==='dark',n=d?'light':'dark';b.innerHTML=d?'${SUN}':'${MOON}';b.setAttribute('aria-label','Switch to '+n+' mode');b.title='Switch to '+n+' mode';document.querySelector('meta[name="theme-color"]').setAttribute('content',d?'#16181d':'#ffffff')}b.addEventListener('click',function(){var t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}draw()});draw()})();`;
+
+const breadcrumb = (items: [string, string | null][]) =>
+  `<nav class="crumbs" aria-label="Breadcrumb">${items.map(([label, href]) => (href ? `<a href="${href}">${esc(label)}</a>` : `<span aria-current="page">${esc(label)}</span>`)).join(' › ')}</nav>`;
+const breadcrumbLd = (items: [string, string][]) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${path}` })),
+});
+
+const mapLink = (s: School, r = 3) =>
+  s.latitude === null ? '/' : `/?lat=${s.latitude}&lng=${s.longitude}&place=${encodeURIComponent(s.name)}&r=${r}`;
+
+/* -------------------------------------------------------------------- pages */
+
+/** GitHub issue form for this school, with its name, census number and district filled in. */
+function correctionLink(s: School, located: boolean): string {
+  const q = new URLSearchParams({
+    template: located ? 'school-correction.yml' : 'missing-school.yml',
+    title: `${located ? 'Correction' : 'Missing location'}: ${s.name}`,
+    school: s.name,
+    census: s.censusNo ?? '',
+    district: s.district ?? '',
+  });
+  if (!located) q.set('situation', 'Listed, but not shown on the map');
+  return `${BRAND.repo}/issues/new?${q}`;
+}
+
+function schoolPage(idx: SchoolIndex, s: School) {
+  const district = s.district ?? 'Sri Lanka';
+  const where = [area(s), s.district && `${s.district} district`].filter(Boolean).join(', ');
+  const grades = gradeLabel(s.gradeFrom, s.gradeTo);
+  const medium = s.mediums.length ? `${mediumLabel(s.mediums)} medium` : null;
+  const facts: [string, string | null][] = [
+    ['Type', s.schoolType ? `${s.schoolType} school` : null],
+    ['Category', s.category],
+    ['Language medium', s.mediums.length ? mediumLabel(s.mediums) : null],
+    ['Students', s.gender ? (s.gender === 'Mixed' ? 'Mixed (boys and girls)' : s.gender) : null],
+    ['Grades', grades ? `${grades}${s.gradeFrom !== null && s.gradeFrom !== 1 ? ' (no Grade 1 intake)' : ''}` : null],
+    ['Education zone', s.educationZone],
+    ['District', s.district],
+    ['Address', s.address],
+    ['Census number', s.censusNo],
+  ];
+  const located = s.latitude !== null && s.longitude !== null;
+  const near = idx.nearest(s, 8);
+  const summary = [medium, genderWord(s), grades && `grades ${grades.replace(/^Grades\s*/i, '')}`].filter(Boolean).join(', ');
+  const title = `${s.name}, ${area(s) || district} – ${typeWord(s)} school | ${BRAND.name}`;
+  const description = `${s.name} is a ${typeWord(s).toLowerCase()} government school in ${where}, Sri Lanka${summary ? ` (${summary})` : ''}. See it on the map and the schools near it.`;
+  const body = `
+${breadcrumb([['Home', '/'], [`${district} district`, s.district ? districtPath(s.district) : null], [s.name, null]])}
+<h1>${esc(s.name)}</h1>
+<p class="lead">${esc(s.schoolType ? `${s.schoolType} school` : 'Government school')} in ${esc(where)}${summary ? ` · ${esc(summary)}` : ''}</p>
+<div class="actions">
+  ${located ? `<a class="btn btn--primary" href="${esc(mapLink(s))}">See schools near here on the map</a>
+  <a class="btn" href="https://www.google.com/maps/dir/?api=1&amp;destination=${s.latitude},${s.longitude}" rel="nofollow noopener" target="_blank">Directions</a>` : '<p class="note">This school is not on the map yet: its location has not been confirmed.</p>'}
+</div>
+<dl class="facts">${facts.filter(([, v]) => v).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+${adUnit()}
+${near.length ? `<h2>Schools near ${esc(s.name)}</h2>
+<ol class="list">${near.map(({ school: o, km }) => `<li><a href="${schoolPath(o)}">${esc(o.name)}</a><span>${esc(formatDistance(km))} · ${esc(o.schoolType ?? 'School')}${o.mediums.length ? ` · ${esc(mediumLabel(o.mediums))}` : ''}${o.gender ? ` · ${esc(o.gender)}` : ''}</span></li>`).join('')}</ol>
+<p class="note">Straight-line distances.</p>` : ''}
+<p class="note">Details from the Ministry of Education 2024 school census. For admissions, contact the school or the ${esc(s.educationZone ?? '')} zonal education office. ${esc(BRAND.name)} does not calculate Grade 1 admission marks.</p>
+<p class="note">Something wrong or out of date? <a href="${esc(correctionLink(s, located))}" rel="noopener">Suggest a correction</a> (on GitHub) or <a href="/contact/">contact us</a>.</p>`;
+  const ld: object[] = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'School',
+      name: s.name,
+      url: `${SITE}${schoolPath(s)}`,
+      ...(s.censusNo ? { identifier: s.censusNo } : {}),
+      address: { '@type': 'PostalAddress', streetAddress: s.address ?? undefined, addressLocality: s.city ?? undefined, addressRegion: s.district ?? undefined, addressCountry: 'LK' },
+      ...(located ? { geo: { '@type': 'GeoCoordinates', latitude: s.latitude, longitude: s.longitude } } : {}),
+    },
+    breadcrumbLd([['Home', '/'], ...(s.district ? ([[`${s.district} district`, districtPath(s.district)]] as [string, string][]) : []), [s.name, schoolPath(s)]]),
+  ];
+  write(schoolPath(s), page({ path: schoolPath(s), title, description, body, jsonLd: ld }));
+}
+
+function districtPage(district: string, schools: School[]) {
+  const byZone = new Map<string, School[]>();
+  for (const s of [...schools].sort((a, b) => a.name.localeCompare(b.name))) {
+    const z = s.educationZone ?? 'Other';
+    byZone.set(z, [...(byZone.get(z) ?? []), s]);
+  }
+  const national = schools.filter((s) => s.schoolType === 'National').length;
+  const located = schools.filter((s) => s.latitude !== null).length;
+  const path = districtPath(district);
+  const title = `Government schools in ${district} district (${num(schools.length)}) | ${BRAND.name}`;
+  const description = `All ${num(schools.length)} government schools in ${district} district, Sri Lanka: ${num(national)} National and ${num(schools.length - national)} Provincial, by education zone, with medium, gender and grades.`;
+  const zones = [...byZone.keys()].sort();
+  const row = (s: School) =>
+    `<tr><td><a href="${schoolPath(s)}">${esc(s.name)}</a></td><td>${esc(s.schoolType ?? '')}</td><td>${esc(s.mediums.length ? mediumLabel(s.mediums) : '')}</td><td>${esc(s.gender ?? '')}</td><td>${esc((gradeLabel(s.gradeFrom, s.gradeTo) ?? '').replace(/^Grades\s*/i, ''))}</td></tr>`;
+  const body = `
+${breadcrumb([['Home', '/'], ['All districts', '/districts/'], [`${district} district`, null]])}
+<h1>Government schools in ${esc(district)} district</h1>
+<p class="lead">${num(schools.length)} schools: ${num(national)} National and ${num(schools.length - national)} Provincial, in ${zones.length} education ${zones.length === 1 ? 'zone' : 'zones'}. ${num(located)} are on the map.</p>
+<div class="actions"><a class="btn btn--primary" href="/">Find the schools near your home</a></div>
+<nav class="zones" aria-label="Education zones">${zones.map((z) => `<a href="#zone-${esc(z.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}">${esc(z)} (${byZone.get(z)!.length})</a>`).join('')}</nav>
+${zones
+  .map(
+    (z, i) => `${i === 1 ? adUnit() : ''}<h2 id="zone-${esc(z.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}">${esc(z)} zone <span class="count">${byZone.get(z)!.length}</span></h2>
+<div class="table"><table><thead><tr><th>School</th><th>Type</th><th>Medium</th><th>Students</th><th>Grades</th></tr></thead><tbody>${byZone.get(z)!.map(row).join('')}</tbody></table></div>`,
+  )
+  .join('\n')}`;
+  write(path, page({ path, title, description, body, jsonLd: [breadcrumbLd([['Home', '/'], ['All districts', '/districts/'], [`${district} district`, path]])] }));
+}
+
+function districtsIndex(counts: Map<string, number>) {
+  const body = `
+${breadcrumb([['Home', '/'], ['All districts', null]])}
+<h1>Government schools in Sri Lanka by district</h1>
+<p class="lead">${num([...counts.values()].reduce((a, b) => a + b, 0))} National and Provincial schools in all 25 districts.</p>
+${Object.entries(PROVINCE_DISTRICTS)
+  .map(([prov, ds]) => `<h2>${esc(prov)} Province</h2><ul class="grid">${ds.filter((d) => counts.has(d)).map((d) => `<li><a href="${districtPath(d)}">${esc(d)}</a><span>${num(counts.get(d)!)} schools</span></li>`).join('')}</ul>`)
+  .join('\n')}`;
+  write('/districts/', page({ path: '/districts/', title: `Government schools in Sri Lanka by district | ${BRAND.name}`, description: `Browse all government schools in Sri Lanka by province and district, with a map to find the schools near your home.`, body }));
+}
+
+function infoPages(meta: SchoolIndex['meta']) {
+  const WA = `${BRAND.contact.whatsappLink}?text=${encodeURIComponent(`Hi, about ${BRAND.name}: `)}`;
+  const contactLine = `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a> or WhatsApp <a href="${esc(WA)}" rel="noopener">${esc(BRAND.contact.whatsapp)}</a> (messages only)`;
+  const updated = meta.lastImport ? new Date(meta.lastImport.finishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  write('/about/', page({
+    path: '/about/',
+    title: `About ${BRAND.name}`,
+    description: `What ${BRAND.name} is, where its school data comes from, and what it does not do.`,
+    body: `${breadcrumb([['Home', '/'], ['About', null]])}
+<h1>About ${esc(BRAND.name)}</h1>
+<p>${esc(BRAND.name)} helps parents in Sri Lanka find the government schools near their home. Set your home on the map, choose a distance, and see every National and Provincial school inside it, with its language medium, whether it is a boys', girls' or mixed school, and the grades it teaches. You can also see which schools are closer to your home than a school you have in mind.</p>
+<h2>Where the information comes from</h2>
+<ul>
+  <li><strong>School list:</strong> the Ministry of Education's 2024 lists of National and Provincial schools (school census 2024): ${num(meta.totals.schools)} schools.</li>
+  <li><strong>Locations:</strong> ${num(meta.totals.searchable)} schools are on the map, using the open school-location data published by <a href="https://giga.global/">Giga</a> (a UNICEF and ITU initiative, CC BY 4.0) and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, matched by name and district and checked automatically. Schools whose location could not be confirmed are listed but not shown on the map.</li>
+  <li><strong>Map:</strong> <a href="https://openfreemap.org/">OpenFreeMap</a>, © OpenMapTiles, data © OpenStreetMap contributors.</li>
+</ul>
+${updated ? `<p>Last updated ${esc(updated)}.</p>` : ''}
+<h2>What ${esc(BRAND.name)} does not do</h2>
+<p>Distances are straight lines, not travel distances. ${esc(BRAND.name)} does not calculate Grade 1 admission marks or predict whether a child will be admitted. For admissions, follow the Ministry of Education circulars and contact the school or zonal education office.</p>
+<p>${esc(BRAND.name)} is an independent website, created and run by ${esc(BRAND.owner)}. It is not affiliated with the Ministry of Education or any school. If you find a mistake, please <a href="/contact/">tell us</a> by email or WhatsApp.</p>
+<h2>Open source</h2>
+<p>${esc(BRAND.name)}'s code is open source under the MIT licence, on <a href="${BRAND.repo}">GitHub</a>. Anyone can <a href="${BRAND.repo}/issues/new/choose">report a missing school or a correction</a> there; every school page has a <em>Suggest a correction</em> link that fills in the school's details.</p>
+<p>${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</p>`,
+  }));
+
+  write('/contact/', page({
+    path: '/contact/',
+    title: `Contact ${BRAND.name}`,
+    description: `How to contact ${BRAND.name}, report a wrong school location or ask a question.`,
+    body: `${breadcrumb([['Home', '/'], ['Contact', null]])}
+<h1>Contact</h1>
+<p>${esc(BRAND.name)} is run by ${esc(BRAND.owner)}.</p>
+<dl class="contact-list">
+  <div><dt>Email</dt><dd><a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a></dd></div>
+  <div><dt>WhatsApp (messages only, no calls)</dt><dd><a href="${esc(WA)}" rel="noopener">${esc(BRAND.contact.whatsapp)}</a></dd></div>
+</dl>
+<div class="actions"><a class="btn btn--primary" href="${esc(WA)}" rel="noopener">Message on WhatsApp</a><a class="btn" href="mailto:${esc(CONTACT)}">Send an email</a></div>
+<p class="note">Please contact us by WhatsApp message or email only; calls to this number are not answered.</p>
+<p>To report a school in the wrong place or a missing school, please include the school's name and census number (shown on its page) and, if you can, its correct location copied from Google Maps. If you use GitHub, you can also <a href="${BRAND.repo}/issues/new/choose">report it there</a>; every school page has a <em>Suggest a correction</em> link.</p>
+<p>We can't help with admissions to individual schools; please contact the school or the zonal education office.</p>`,
+  }));
+
+  write('/privacy/', page({
+    path: '/privacy/',
+    title: `Privacy policy | ${BRAND.name}`,
+    description: `How ${BRAND.name} handles your information, cookies and advertising.`,
+    body: `${breadcrumb([['Home', '/'], ['Privacy', null]])}
+<h1>Privacy policy</h1>
+<p>Last updated ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
+<h2>Your home location</h2>
+<p>The location you set on the map stays in your browser. Searches run on your own device; we do not receive or store your location. The page address (URL) contains the location and filters so that you can bookmark or share a search; anyone you share that link with can see them.</p>
+<p>If you search for an address, the text you type is sent to our address-search provider (${esc(env.VITE_GEOCODER_URL?.includes('locationiq') ? 'LocationIQ' : 'OpenStreetMap Nominatim')}) to find it on the map. If you use "your location", your browser asks for permission first and the position is used only on your device.</p>
+<h2>Cookies and advertising</h2>
+<p>${esc(BRAND.name)} is free and paid for by advertising. We use Google AdSense to show ads. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visits to this and/or other sites on the internet.</p>
+<p>You can opt out of personalised advertising in <a href="https://www.google.com/settings/ads">Google Ads Settings</a>, or opt out of some third-party vendors' use of cookies at <a href="https://www.aboutads.info/choices/">www.aboutads.info</a>. Learn more about <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
+<p>Visitors in the European Economic Area, the UK and Switzerland are asked for consent before personalised ads are shown, through Google's consent message.</p>
+<h2>Services we use</h2>
+<ul>
+  <li>Hosting: Cloudflare (standard server logs for security and performance).</li>
+  <li>Map: OpenFreeMap (map images are loaded from its servers).</li>
+  <li>Advertising: Google AdSense.</li>
+</ul>
+<h2>Contact</h2>
+<p>Questions about privacy: ${contactLine}</p>`,
+  }));
+
+  write('/terms/', page({
+    path: '/terms/',
+    title: `Terms of use | ${BRAND.name}`,
+    description: `Terms of use and disclaimer for ${BRAND.name}.`,
+    body: `${breadcrumb([['Home', '/'], ['Terms', null]])}
+<h1>Terms of use</h1>
+<p>${esc(BRAND.name)} is provided free, for general information, as is. We work to keep it accurate, but school details and locations come from public sources and may contain mistakes or be out of date.</p>
+<ul>
+  <li>Distances are straight-line distances and are not the official measurement used for school admissions.</li>
+  <li>Nothing on this site is advice about, or a prediction of, school admissions. Check official Ministry of Education circulars and contact the school or zonal education office.</li>
+  <li>${esc(BRAND.name)} is not affiliated with the Ministry of Education or any school.</li>
+  <li>The ${esc(BRAND.name)} name, logo and website design are owned by ${esc(BRAND.owner)}. ${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</li>
+  <li>School data: Ministry of Education, Sri Lanka. Locations: Giga (UNICEF &amp; ITU), CC BY 4.0, and OpenStreetMap contributors, ODbL.</li>
+</ul>
+<p>Contact: ${contactLine}</p>`,
+  }));
+
+  write('/404.html', page({
+    path: '/404.html',
+    title: `Page not found | ${BRAND.name}`,
+    description: 'Page not found.',
+    noindex: true,
+    body: `<h1>Page not found</h1><p>That page doesn't exist. <a href="/">Open the map</a> or browse <a href="/districts/">schools by district</a>.</p>`,
+  }));
+}
+
+const PAGES_CSS = `
+.contact-list { margin: 20px 0; display: grid; gap: 12px; }
+.contact-list div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.contact-list dt { font-size: 13px; color: var(--text-2); }
+.contact-list dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+:root{--ink:#16181d;--text-2:#5f6368;--line:#e3e5e8;--accent:#1a73e8;--chip:#f1f3f4;--bg:#fff;--top-bg:rgba(255,255,255,.96);--on-ink:#fff;--on-accent:#fff;--lead:#3c4043;color-scheme:light;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans','Noto Sans Sinhala','Noto Sans Tamil',sans-serif}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 var(--font);color:var(--ink);background:var(--bg)}
+:root[data-theme=dark]{--ink:#e8eaed;--text-2:#a8adb3;--line:#3a3d42;--accent:#8ab4f8;--chip:#2b2e33;--bg:#16181d;--top-bg:rgba(22,24,29,.96);--on-ink:#16181d;--on-accent:#16181d;--lead:#c9ccd1;color-scheme:dark}
+a{color:var(--accent)}a:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--top-bg);border-bottom:1px solid var(--line)}
+.top__actions{display:flex;align-items:center;gap:8px}.theme-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);cursor:pointer}.theme-btn:hover{background:var(--chip)}.theme-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;font-size:18px;text-decoration:none}.brand img{border-radius:8px}
+.cta{padding:8px 16px;border-radius:20px;background:var(--ink);color:var(--on-ink);text-decoration:none;font-weight:600;font-size:14px}
+.wrap{max-width:880px;margin:0 auto;padding:20px 20px 48px}
+.crumbs{font-size:14px;color:var(--text-2)}.crumbs a{color:var(--text-2)}
+h1{font-size:clamp(26px,4vw,34px);line-height:1.2;margin:14px 0 8px;letter-spacing:-.01em}
+h2{font-size:20px;margin:32px 0 10px}.count{color:var(--text-2);font-weight:400;font-size:16px}
+.lead{font-size:18px;color:var(--lead);margin:0 0 16px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 22px}
+.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:21px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0;margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.facts div{background:var(--bg);padding:12px 16px;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}.facts dt{font-size:13px;color:var(--text-2)}.facts dd{margin:2px 0 0;font-weight:600}
+.list{padding-left:22px}.list li{margin:6px 0}.list span{display:block;font-size:14px;color:var(--text-2)}
+.note{font-size:14px;color:var(--text-2)}
+.zones{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 6px}.zones a{padding:4px 12px;border-radius:16px;background:var(--chip);color:var(--ink);text-decoration:none;font-size:14px}
+.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--text-2);font-weight:600}
+.grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.grid li{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.grid a{font-weight:600;text-decoration:none}.grid span{display:block;font-size:14px;color:var(--text-2)}
+.ad{margin:26px 0;padding:10px 12px 14px;background:var(--chip);border-radius:12px}.ad__label{display:block;font-size:11px;color:var(--text-2);margin-bottom:6px}
+.foot{border-top:1px solid var(--line);padding:22px 20px 40px;font-size:13px;color:var(--text-2)}.foot nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:10px}.foot nav a{color:var(--ink)}.foot p{max-width:880px;margin:6px 0}
+@media (max-width:600px){.wrap{padding:14px 16px 40px}th:nth-child(4),td:nth-child(4){display:none}}`;
+
+/* --------------------------------------------------------------------- main */
+
+async function main() {
+  if (!env.SITE_URL) console.warn(`! SITE_URL is not set in .env; using ${SITE} for canonical links and the sitemap.`);
+
+  // 1. data
+  const db = openDatabase();
+  const out = exportDataset(db);
+  db.close();
+  console.log(`Data: ${out.schools} schools (${(out.bytes / 1024).toFixed(0)} KB)`);
+  const idx = SchoolIndex.fromDataset(JSON.parse(readFileSync(out.path, 'utf8')) as Dataset);
+
+  // 2. app
+  await build({ configFile: join(root, 'vite.config.ts'), mode: 'production', logLevel: 'warn' });
+
+  // 3. pages
+  writeFileSync(join(dist, 'pages.css'), PAGES_CSS);
+  const byDistrict = new Map<string, School[]>();
+  for (const s of idx.schools) if (s.district) byDistrict.set(s.district, [...(byDistrict.get(s.district) ?? []), s]);
+
+  for (const s of idx.schools) schoolPage(idx, s);
+  for (const [d, ss] of byDistrict) districtPage(d, ss);
+  districtsIndex(new Map([...byDistrict].map(([d, ss]) => [d, ss.length])));
+  infoPages(idx.meta);
+
+  // Home page: crawlable links to every district, replaced by the app once it loads.
+  const homeFile = join(dist, 'index.html');
+  const links = `<h2>Browse schools by district</h2><ul>${[...byDistrict.keys()].sort().map((d) => `<li><a href="${districtPath(d)}">${esc(d)} (${num(byDistrict.get(d)!.length)})</a></li>`).join('')}</ul><p><a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/contact/">Contact</a></p>`;
+  writeFileSync(homeFile, readFileSync(homeFile, 'utf8').replace('<!--SEO_HOME_LINKS-->', links));
+
+  // 4. sitemap, robots, ads.txt, headers
+  const lastmod = (idx.meta.lastImport?.finishedAt ?? new Date().toISOString()).slice(0, 10);
+  const urls = ['/', '/districts/', '/about/', '/contact/', '/privacy/', '/terms/', ...[...byDistrict.keys()].map(districtPath), ...idx.schools.map(schoolPath)];
+  writeFileSync(
+    join(dist, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${SITE}${u}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`,
+  );
+  writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+  if (AD_CLIENT) writeFileSync(join(dist, 'ads.txt'), `google.com, ${AD_CLIENT.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
+  writeFileSync(
+    join(dist, '_headers'),
+    `/data/*\n  Cache-Control: public, max-age=0, must-revalidate\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/icons/*\n  Cache-Control: public, max-age=604800\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n`,
+  );
+
+  const files = urls.length + 10;
+  console.log(`Pages: ${idx.schools.length} schools, ${byDistrict.size} districts, plus about/privacy/terms/contact (${num(files)} files; Cloudflare Pages allows 20,000)`);
+  console.log(`Sitemap: ${urls.length} URLs for ${SITE}${AD_CLIENT ? '\nads.txt written for ' + AD_CLIENT : '\nAdSense not configured (no VITE_ADSENSE_CLIENT): no ad code included'}`);
+  console.log(`\nDone. The website is in dist/. Preview it with: npm run preview`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -1,0 +1,54 @@
+name: School correction
+description: A school is in the wrong place, or its details are wrong.
+title: "Correction: "
+labels: ["data", "correction"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for helping keep SchoolRadius accurate. The school's page on SchoolRadius shows its census number.
+  - type: input
+    id: school
+    attributes:
+      label: School name
+      placeholder: e.g. Colombo Royal College
+    validations:
+      required: true
+  - type: input
+    id: census
+    attributes:
+      label: Census number
+      placeholder: e.g. 45
+  - type: input
+    id: district
+    attributes:
+      label: District
+      placeholder: e.g. Colombo
+    validations:
+      required: true
+  - type: checkboxes
+    id: what
+    attributes:
+      label: What is wrong?
+      options:
+        - label: Location on the map
+        - label: Name
+        - label: Language medium
+        - label: Boys / girls / mixed
+        - label: Grades
+        - label: National / Provincial
+        - label: Something else
+  - type: textarea
+    id: correct
+    attributes:
+      label: What is correct?
+      description: For a location, paste the coordinates (in Google Maps, right-click the school's entrance and click the numbers at the top) or a Google Maps link.
+      placeholder: "e.g. The school is at 6.9065, 79.8701, on the other side of the road."
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know?
+      placeholder: e.g. I live nearby / school signboard / link to the school's website
+    validations:
+      required: true

@@ -1,0 +1,53 @@
+name: Missing school
+description: A government school isn't in SchoolRadius, or is listed but not shown on the map.
+title: "Missing school: "
+labels: ["data", "missing school"]
+body:
+  - type: markdown
+    attributes:
+      value: SchoolRadius lists government schools (National and Provincial) from the Ministry of Education's school census. Private, international and pirivena schools are not included.
+  - type: input
+    id: school
+    attributes:
+      label: School name
+    validations:
+      required: true
+  - type: input
+    id: census
+    attributes:
+      label: Census number (if known)
+  - type: input
+    id: district
+    attributes:
+      label: District
+    validations:
+      required: true
+  - type: dropdown
+    id: situation
+    attributes:
+      label: Situation
+      options:
+        - Not in SchoolRadius at all
+        - Listed, but not shown on the map
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: In Google Maps, right-click the school's entrance and click the numbers at the top, or paste a Google Maps link.
+      placeholder: e.g. 7.2906, 80.6337
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details you know
+      description: Any of these help - National or Provincial, language medium, boys/girls/mixed, grades.
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A link to a Ministry of Education list or another official source, or how you know about the school.
+    validations:
+      required: true

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%BRAND_NAME% – %BRAND_TAGLINE% in Sri Lanka</title>
+    <meta name="description" content="%BRAND_DESCRIPTION%" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Apply the saved light/dark choice (or the device setting) before anything is drawn.
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+        if (t === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#16181d');
+      })();
+    </script>
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-48.png" sizes="48x48" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="%BRAND_NAME%" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%BRAND_NAME%" />
+    <meta property="og:title" content="%BRAND_NAME% – %BRAND_TAGLINE%" />
+    <meta property="og:description" content="%BRAND_DESCRIPTION%" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "%BRAND_NAME%",
+        "url": "%SITE_URL%/",
+        "description": "%BRAND_DESCRIPTION%",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "en",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "LKR" },
+        "creator": { "@type": "Person", "name": "%BRAND_OWNER%" },
+        "areaServed": { "@type": "Country", "name": "Sri Lanka" }
+      }
+    </script>
+
+    <style>
+      /* Splash: plain CSS so it shows before any script loads. */
+      #splash {
+        position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+        background: #fff; color: #16181d; transition: opacity .35s ease, visibility .35s;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+      }
+      #splash.is-hidden { opacity: 0; visibility: hidden; }
+      [data-theme='dark'] body, [data-theme='dark'] #splash { background: #16181d; color: #e8eaed; }
+      [data-theme='dark'] .splash__tagline { color: #a8adb3; }
+      [data-theme='dark'] .splash__bar { background: #2b2e33; }
+      [data-theme='dark'] .splash__bar::after { background: #8ab4f8; }
+      [data-theme='dark'] .splash__logo { box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+      [data-theme='dark'] .seo-home { color: #e8eaed; }
+      [data-theme='dark'] .seo-home a { color: #8ab4f8; }
+      .splash__inner { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 24px; }
+      .splash__logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 10px 30px rgba(26, 115, 232, .28); }
+      .splash__name { margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+      .splash__tagline { margin: 0; font-size: 16px; color: #5f6368; }
+      .splash__bar { width: 160px; height: 4px; margin-top: 18px; border-radius: 2px; background: #e8eaed; overflow: hidden; }
+      .splash__bar::after {
+        content: ''; display: block; width: 40%; height: 100%; border-radius: 2px; background: #1a73e8;
+        animation: splash-slide 1.1s ease-in-out infinite;
+      }
+      @keyframes splash-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .splash__bar::after { animation: none; width: 100%; opacity: .5; }
+        #splash { transition: none; }
+      }
+      /* Crawlable home content, shown only until the app replaces it (and to visitors without JavaScript). */
+      .seo-home { max-width: 760px; margin: 0 auto; padding: 32px 20px; font-family: system-ui, sans-serif; line-height: 1.55; color: #16181d; }
+      .seo-home a { color: #1a73e8; }
+      .seo-home ul { columns: 2; padding-left: 18px; }
+    </style>
+  </head>
+  <body>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="splash__inner">
+        <img class="splash__logo" src="/icons/icon-192.png" width="88" height="88" alt="" />
+        <p class="splash__name">%BRAND_NAME%</p>
+        <p class="splash__tagline">%BRAND_TAGLINE%</p>
+        <div class="splash__bar" aria-hidden="true"></div>
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Loading the map of schools…</span>
+      </div>
+    </div>
+    <script>
+      // Hidden by the app once the school map is ready; never left up longer than 8 seconds.
+      window.hideSplash = function () {
+        var el = document.getElementById('splash');
+        if (!el || el.classList.contains('is-hidden')) return;
+        el.classList.add('is-hidden');
+        setTimeout(function () { el.remove(); }, 400);
+      };
+      setTimeout(window.hideSplash, 8000);
+    </script>
+
+    <div id="root">
+      <main class="seo-home">
+        <h1>%BRAND_TAGLINE%</h1>
+        <p>%BRAND_NAME% is a free map of every National and Provincial government school in Sri Lanka. Set your home, choose a distance, and see the schools within reach, with their language medium, boys/girls/mixed status and grades.</p>
+        <!--SEO_HOME_LINKS-->
+        <noscript><p>The interactive map needs JavaScript. You can still browse the schools by district.</p></noscript>
+      </main>
+    </div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

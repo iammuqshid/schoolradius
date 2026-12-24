@@ -1,0 +1,13 @@
+{
+  "censusNo": "Census No",
+  "name": "Name of the School",
+  "schoolType": "National/Provincial",
+  "district": "District",
+  "educationZone": "Zone",
+  "city": "Town",
+  "address": "Address",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "medium": "Medium",
+  "gender": "Gender"
+}

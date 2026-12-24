@@ -1,0 +1,21 @@
+name: Website problem
+description: Something on the website doesn't work or looks wrong.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Page address
+      description: Copy the address from your browser; it includes your search and filters.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. Android phone, Chrome

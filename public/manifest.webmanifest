@@ -1,0 +1,15 @@
+{
+  "name": "SchoolRadius – Find government schools near your home",
+  "short_name": "SchoolRadius",
+  "description": "Free map of every government school in Sri Lanka. Set your home, pick a distance, and see the schools within reach.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

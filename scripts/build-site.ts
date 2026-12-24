@@ -2,19 +2,22 @@
  * npm run build: builds the whole static website into dist/, ready for any static host
  * (Cloudflare Pages, Netlify, GitHub Pages…). No server is needed.
  *
+ *   0. imports the two Excel lists in data/sources/ if data/schools.db is missing or empty
+ *      (so a fresh clone, or Cloudflare's build, works with just `npm run build`)
  *   1. writes public/data/schools.json from data/schools.db (the app searches it in the browser)
  *   2. builds the map app with Vite
  *   3. writes a page for every school and district, the about/privacy/contact/terms pages,
  *      sitemap.xml, robots.txt, ads.txt and Cloudflare _headers
  *
- * Settings come from .env (see .env.example): SITE_URL, CONTACT_EMAIL, VITE_ADSENSE_CLIENT,
- * VITE_ADSENSE_SLOT_PAGE.
+ * Settings come from .env or the build machine's environment variables (see .env.example):
+ * SITE_URL, CONTACT_EMAIL, VITE_ADSENSE_CLIENT, VITE_ADSENSE_SLOT_PAGE.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, loadEnv } from 'vite';
-import { openDatabase } from '../src/tools/db';
+import { DEFAULT_DB_PATH, openDatabase } from '../src/tools/db';
 import { exportDataset } from '../src/tools/exportData';
 import { BRAND } from '../src/shared/brand';
 import { PROVINCE_DISTRICTS } from '../src/shared/constants';
@@ -353,8 +356,35 @@ h2{font-size:20px;margin:32px 0 10px}.count{color:var(--text-2);font-weight:400;
 
 /* --------------------------------------------------------------------- main */
 
+const SOURCES = ['data/sources/Tbl20240101.xlsx', 'data/sources/Tbl20240102.xlsx'];
+
+/** The database isn't in git: on a fresh clone (or Cloudflare's build) import the Excel lists first. */
+function schoolCount(): number {
+  const path = process.env.DB_PATH ?? DEFAULT_DB_PATH;
+  if (!existsSync(path)) return 0;
+  const db = openDatabase(path);
+  try {
+    return (db.prepare('SELECT COUNT(*) AS n FROM schools').get() as { n: number }).n;
+  } catch {
+    return 0;
+  } finally {
+    db.close();
+  }
+}
+
+function importIfEmpty() {
+  if (schoolCount() > 0) return;
+  console.log('No school database yet: importing data/sources/*.xlsx…');
+  execFileSync(process.execPath, [join(root, 'node_modules/tsx/dist/cli.mjs'), 'src/tools/import/cli.ts', ...SOURCES], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  if (schoolCount() === 0) throw new Error('The import found no schools; the site would be empty. Check data/sources/.');
+}
+
 async function main() {
-  if (!env.SITE_URL) console.warn(`! SITE_URL is not set in .env; using ${SITE} for canonical links and the sitemap.`);
+  if (!env.SITE_URL) console.warn(`! SITE_URL is not set (.env or environment); using ${SITE} for canonical links and the sitemap.`);
+  importIfEmpty();
 
   // 1. data
   const db = openDatabase();

@@ -1,3 +1,4 @@
+import { adsenseClient } from '../shared/brand';
 /**
  * Site settings from environment variables (.env, see .env.example). All are optional.
  */
@@ -40,8 +41,8 @@ export const CONFIG = {
   },
 
   adsense: {
-    /** ca-pub-XXXXXXXXXXXXXXXX. Without it no ad code is loaded at all. */
-    client: env.VITE_ADSENSE_CLIENT || '',
+    /** ca-pub-… from src/shared/brand.ts, or VITE_ADSENSE_CLIENT ("off" = no ad code at all). */
+    client: adsenseClient(env.VITE_ADSENSE_CLIENT),
     /** Display ad unit shown once in the results list (create it in AdSense → Ads → By ad unit). */
     listSlot: env.VITE_ADSENSE_SLOT_LIST || '',
   },

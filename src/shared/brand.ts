@@ -15,6 +15,8 @@ export const BRAND = {
   background: '#ffffff',
   /** Owner of the site and of the SchoolRadius name (shown in the footer, About and Terms). */
   owner: 'Muqshid Mohamed',
+  /** Google AdSense publisher ID (public, not a secret). VITE_ADSENSE_CLIENT overrides it; set that to "off" to remove ads. */
+  adsenseClient: 'ca-pub-9903814950499875',
   /** Open-source code and the place to report school corrections. */
   repo: 'https://github.com/iammuqshid/schoolradius',
   contact: {
@@ -24,3 +26,10 @@ export const BRAND = {
     whatsappLink: 'https://wa.me/94717817445',
   },
 } as const;
+
+/** The AdSense publisher ID to use: the environment's value, else the brand default; "off" disables ads. */
+export function adsenseClient(envValue: string | undefined): string {
+  const v = (envValue ?? '').trim();
+  if (v.toLowerCase() === 'off') return '';
+  return v || BRAND.adsenseClient;
+}

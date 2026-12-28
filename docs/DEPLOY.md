@@ -26,7 +26,7 @@ Cloudflare rebuilds and publishes the site every time you push.
 2. **Google Search Console.** Add the domain, then submit `https://<your domain>/sitemap.xml`.
 3. **AdSense:**
    - Sign up at adsense.google.com and add your site.
-   - Put your `ca-pub-…` ID in `VITE_ADSENSE_CLIENT`, rebuild and redeploy. This adds the verification tag and `ads.txt`. Then request review.
+   - The site's publisher ID (`ca-pub-9903814950499875`) is built in (`src/shared/brand.ts`), so every page has the AdSense code, the verification tag and `ads.txt`. Request review once the site is live.
    - After approval, create two display ad units and set `VITE_ADSENSE_SLOT_LIST` and `VITE_ADSENSE_SLOT_PAGE`.
    - In AdSense → Privacy & messaging, create the European consent message (Google's own, free). The site needs no extra code for it.
    - Keep **Auto ads off**, or exclude the home page: automatic placements could cover the map's controls.
@@ -40,7 +40,7 @@ On your computer, settings live in `.env` (copy `.env.example`). On Cloudflare, 
 |---|---|
 | `SITE_URL` | Your address, e.g. `https://schoolradius.lk` (canonical links, sitemap, share previews) |
 | `CONTACT_EMAIL` | Shown on the Contact and Privacy pages (default: the email in `src/shared/brand.ts`) |
-| `VITE_ADSENSE_CLIENT` | AdSense publisher ID (`ca-pub-…`). Adds the ad code, the verification tag and `ads.txt` |
+| `VITE_ADSENSE_CLIENT` | Overrides the built-in AdSense publisher ID; `off` removes all ad code |
 | `VITE_ADSENSE_SLOT_LIST` / `VITE_ADSENSE_SLOT_PAGE` | Ad unit IDs: one in the results list, one on school and district pages |
 | `VITE_GEOCODER_URL` / `VITE_GEOCODER_KEY` | Address search provider (default: public Nominatim; for a busy site: LocationIQ) |
 | `VITE_MAP_STYLE` / `VITE_MAP_STYLE_DARK` | Map style URLs for light and dark mode (default: OpenFreeMap positron / dark) or `osm-raster` |

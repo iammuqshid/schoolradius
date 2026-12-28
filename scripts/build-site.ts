@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { build, loadEnv } from 'vite';
 import { DEFAULT_DB_PATH, openDatabase } from '../src/tools/db';
 import { exportDataset } from '../src/tools/exportData';
-import { BRAND } from '../src/shared/brand';
+import { BRAND, adsenseClient } from '../src/shared/brand';
 import { PROVINCE_DISTRICTS } from '../src/shared/constants';
 import { SchoolIndex, districtPath, schoolPath, type Dataset } from '../src/shared/dataset';
 import { formatDistance, gradeLabel, mediumLabel } from '../src/shared/format';
@@ -30,7 +30,7 @@ const dist = join(root, 'dist');
 const env = loadEnv('production', root, '');
 const SITE = (env.SITE_URL || 'https://schoolradius.lk').replace(/\/$/, '');
 const CONTACT = env.CONTACT_EMAIL || BRAND.contact.email;
-const AD_CLIENT = env.VITE_ADSENSE_CLIENT || '';
+const AD_CLIENT = adsenseClient(env.VITE_ADSENSE_CLIENT);
 const AD_SLOT_PAGE = env.VITE_ADSENSE_SLOT_PAGE || '';
 const YEAR = new Date().getFullYear();
 
@@ -427,7 +427,7 @@ async function main() {
 
   const files = urls.length + 10;
   console.log(`Pages: ${idx.schools.length} schools, ${byDistrict.size} districts, plus about/privacy/terms/contact (${num(files)} files; Cloudflare Pages allows 20,000)`);
-  console.log(`Sitemap: ${urls.length} URLs for ${SITE}${AD_CLIENT ? '\nads.txt written for ' + AD_CLIENT : '\nAdSense not configured (no VITE_ADSENSE_CLIENT): no ad code included'}`);
+  console.log(`Sitemap: ${urls.length} URLs for ${SITE}${AD_CLIENT ? '\nads.txt written for ' + AD_CLIENT : '\nAdSense switched off (VITE_ADSENSE_CLIENT=off): no ad code included'}`);
   console.log(`\nDone. The website is in dist/. Preview it with: npm run preview`);
 }
 

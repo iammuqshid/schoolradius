@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { BRAND } from './src/shared/brand.ts';
+import { BRAND, adsenseClient } from './src/shared/brand.ts';
 
-/** Adds the AdSense loader and account meta tag to index.html, only when VITE_ADSENSE_CLIENT is set. */
+/** Adds the AdSense loader and account meta tag to index.html (publisher ID from brand.ts or VITE_ADSENSE_CLIENT). */
 function adsense(client: string): Plugin {
   return {
     name: 'adsense',
@@ -73,7 +73,7 @@ export default defineConfig(({ mode }) => {
     root: 'src/client',
     publicDir: '../../public',
     envDir: '../..',
-    plugins: [react(), pagesInDev(), brand(env.SITE_URL || env.VITE_SITE_URL || 'http://localhost:5173'), adsense(env.VITE_ADSENSE_CLIENT ?? '')],
+    plugins: [react(), pagesInDev(), brand(env.SITE_URL || env.VITE_SITE_URL || 'http://localhost:5173'), adsense(adsenseClient(env.VITE_ADSENSE_CLIENT))],
     server: { port: 5173 },
     preview: { port: 4173 },
     build: {

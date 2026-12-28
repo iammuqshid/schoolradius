@@ -1585,10 +1585,18 @@ select {
   color: var(--text-2);
 }
 
+.site-credits,
 .site-owner {
   margin-top: 6px;
   font-size: 12px;
+  line-height: 1.45;
   color: var(--text-3);
+}
+.site-credits a,
+.site-owner a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Resize the search circle from anywhere on its edge */

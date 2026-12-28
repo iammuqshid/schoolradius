@@ -228,11 +228,11 @@ export function ResultsPanel(p: Props) {
           <p>Distances are straight-line, not travel distance. This tool does not calculate Grade 1 admission marks.</p>
           {p.meta && p.meta.totals.withoutCoordinates > 0 && (
             <p>
-              {p.meta.totals.searchable} of {p.meta.totals.schools} schools in the dataset have a map location; the other{' '}
-              {p.meta.totals.withoutCoordinates} can't appear in results yet.
+              {p.meta.totals.searchable.toLocaleString('en-US')} of {p.meta.totals.schools.toLocaleString('en-US')} schools have a map location; the
+              other {p.meta.totals.withoutCoordinates.toLocaleString('en-US')} can't appear in results yet.
             </p>
           )}
-          {p.meta && p.meta.totals.schools === 0 && <p>No school data has been loaded yet. Ask the administrator to import the dataset.</p>}
+          {p.meta && p.meta.totals.schools === 0 && <p>The school list isn't available right now. Please try again later.</p>}
           {p.metaError && <p>School data details couldn't be loaded. Search still works.</p>}
           <nav className="site-links" aria-label="Site">
             <a href="/districts/">All districts</a>
@@ -244,8 +244,14 @@ export function ResultsPanel(p: Props) {
               GitHub
             </a>
           </nav>
+          <p className="site-credits">
+            School list: <a href="https://dmb.moe.gov.lk/">Ministry of Education, Sri Lanka</a>. School locations:{' '}
+            <a href="https://giga.global/">Giga</a> (UNICEF &amp; ITU), via{' '}
+            <a href="https://github.com/mmsalmanfaris/lanka-schools">lanka-schools</a>. Not affiliated with the Ministry of Education.
+          </p>
           <p className="site-owner">
-            © {new Date().getFullYear()} {BRAND.owner}. {BRAND.name}™ is a trademark of {BRAND.owner}.
+            © {new Date().getFullYear()} {BRAND.owner}. {BRAND.name}™ is a trademark of {BRAND.owner}.{' '}
+            <a href="/about/#open-source">Code: MIT licence. School data: ODbL.</a>
           </p>
         </footer>
       </div>

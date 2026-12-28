@@ -41,7 +41,7 @@ body:
     id: correct
     attributes:
       label: What is correct?
-      description: For a location, paste the coordinates (in Google Maps, right-click the school's entrance and click the numbers at the top) or a Google Maps link.
+      description: "Your phone's location at the school gate, or from openstreetmap.org: right-click the entrance, choose Show address, and copy the coordinates. Please don't copy from Google Maps; its terms don't allow reuse."
       placeholder: "e.g. The school is at 6.9065, 79.8701, on the other side of the road."
     validations:
       required: true

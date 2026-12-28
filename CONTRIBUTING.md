@@ -18,7 +18,8 @@ No GitHub account? Email muqshidm@gmail.com or send a WhatsApp message (no calls
 
 - **The school's name and census number.** The census number is on the school's page in SchoolRadius.
 - **What is wrong and what is correct.**
-- **For a location:** the correct point. In Google Maps, right-click the school's entrance and click the coordinates at the top of the menu to copy them (for example `6.9065, 79.8701`). Or paste a Google Maps link.
+- **For a location:** the correct point, for example `6.9065, 79.8701`. Either use your phone's location while standing at the school gate, or open [openstreetmap.org](https://www.openstreetmap.org), right-click the school's entrance, choose *Show address*, and copy the coordinates shown on the left.
+- **Please don't copy locations from Google Maps** or other maps whose terms don't allow reuse; we can only publish locations that are free to share.
 - **How you know.** For example: "I live nearby", "school signboard", or a link to the school's website or a Ministry of Education document.
 
 ### What can be added
@@ -60,4 +61,13 @@ Details: [docs/DATA.md](docs/DATA.md).
 
 Please keep changes small and focused. For a bigger idea, open an issue first so we can agree on the approach.
 
-By contributing, you agree that your contribution is released under the project's [MIT licence](LICENSE).
+## Licensing of contributions
+
+By contributing, you agree that:
+
+- code you contribute is released under the project's [MIT licence](LICENSE), and
+- school information and locations you contribute are released under the [ODbL](data/LICENSE.md), like the rest of the school data.
+
+Only contribute work you have the right to share.
+
+The SchoolRadius™ name and logo are trademarks of Muqshid Mohamed and are not covered by these licences. If you publish your own version, please give it a different name and logo.

@@ -13,13 +13,13 @@ Two Excel files in `data/sources/` hold everything the app knows:
 
 They are the Ministry of Education's 2024 school lists (https://dmb.moe.gov.lk/showStat2024.php, "01 Government School List"). The Ministry publishes the Provincial schools as nine separate files (`Tbl20240102`–`Tbl20240110`), one per province. Here they are combined as sheets of `Tbl20240102.xlsx`.
 
-Each sheet has **Latitude** and **Longitude** columns after *Medium*. 9,071 of the 10,076 schools (90%) have coordinates:
-- 9,055 come from the island-wide Giga/UNICEF schools file, matched by name and district (median difference from OpenStreetMap about 45 m)
+Each sheet has **Latitude** and **Longitude** columns after *Medium*. 9,082 of the 10,076 schools (90%) have coordinates:
+- most come from the island-wide schools file of the [lanka-schools](https://github.com/mmsalmanfaris/lanka-schools) project (MIT licence), which credits its coordinates to Giga (UNICEF & ITU); matched by name and district (median difference from OpenStreetMap about 45 m)
 - 16 Colombo schools whose names differ between the two lists were placed by hand from the same file or OpenStreetMap, checked against each other (2 with no other source are hand-entered points corrected for a measured 286 m shift)
 
 Points that failed the coordinate check (below) were left blank rather than shown in the wrong place.
 
-**To add or correct a school's location,** type its latitude and longitude into the file (e.g. right-click the school in Google Maps and click the coordinates), then run the import again. Schools without coordinates are kept but don't appear on the map. The import report lists them.
+**To add or correct a school's location,** type its latitude and longitude into the file, then run the import again. Use a location you are free to publish: a GPS reading at the school, or a point from openstreetmap.org (right-click → *Show address*). Don't copy locations from Google Maps; its terms don't allow reusing its content in another map. The data's licence is in [data/LICENSE.md](../data/LICENSE.md). Schools without coordinates are kept but don't appear on the map. The import report lists them.
 
 ### Coordinate check
 
@@ -56,7 +56,7 @@ npm run inspect:excel -- data/sources/Tbl20240102.xlsx                          
 
 ### Filling the remaining gaps (optional)
 
-- `npm run coords:csv -- <reference.csv>` matches a schools file with coordinates (such as the Giga/UNICEF export: `name, district, latitude, longitude, censusNo`) against the imported list. It fills only schools without coordinates (add `--replace` to use the file for every match) and writes a review file to `data/import-reports/`. Matching runs safest-first: census number (only if unique and the names agree), same name with abbreviations expanded (M.V., T.V./T V, S.V., T.K.V., Mu.V., Mus., Mix., G.T.V. …), same distinctive words, name without town words, and names ignoring spaces. A name only matches when it is the only candidate in its district, and names that agree only on "Tamil" or "Sinhala" must not point to different places. A match from the looser steps is also rejected if its point is more than 10 km from every firmly matched school of the same education zone.
+- `npm run coords:csv -- <reference.csv>` matches a schools file with coordinates (such as lanka-schools' `data/schools.csv`: `name, district, latitude, longitude, censusNo`) against the imported list. It fills only schools without coordinates (add `--replace` to use the file for every match) and writes a review file to `data/import-reports/`. Matching runs safest-first: census number (only if unique and the names agree), same name with abbreviations expanded (M.V., T.V./T V, S.V., T.K.V., Mu.V., Mus., Mix., G.T.V. …), same distinctive words, name without town words, and names ignoring spaces. A name only matches when it is the only candidate in its district, and names that agree only on "Tamil" or "Sinhala" must not point to different places. A match from the looser steps is also rejected if its point is more than 10 km from every firmly matched school of the same education zone.
 - `npm run geocode:missing` searches OpenStreetMap Nominatim for missing schools (one request per second; `--dry-run` to preview).
 
 Both store their results in the database only. To keep a value permanently, copy it into the Excel file.
@@ -99,5 +99,5 @@ Medium is stored as three flags rather than one value, so bilingual and English-
 - Distances are straight-line, not road or travel distance.
 - 1,005 schools (10%) have no coordinates yet; Mannar (71% located), Badulla (77%) and Kilinochchi (82%) have the most gaps.
 - Matched coordinates come from a third-party file. The coordinate check catches gross errors, but a point a few hundred metres off (the wrong end of a village) passes every automatic test.
-- Shoreline data: GSHHG (Wessel & Smith), LGPL, stored in `src/tools/geocode/sri-lanka-land.json`.
-- School locations come from Giga (UNICEF & ITU), reported as CC BY 4.0, and OpenStreetMap (ODbL). Both require the credit shown in the site footer.
+- Shoreline data: GSHHG (Wessel & Smith), LGPL, stored in `src/tools/geocode/sri-lanka-land.json`. See [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+- School locations come from Giga (UNICEF & ITU) via lanka-schools (© M.M. Salman Faris, MIT licence). Credit both, as the site footer does. Licences: [data/LICENSE.md](../data/LICENSE.md).

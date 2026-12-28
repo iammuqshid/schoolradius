@@ -7,12 +7,12 @@
  *   1. writes public/data/schools.json from data/schools.db (the app searches it in the browser)
  *   2. builds the map app with Vite
  *   3. writes a page for every school and district, the about/privacy/contact/terms pages,
- *      sitemap.xml, robots.txt, ads.txt and Cloudflare _headers
+ *      sitemap.xml, robots.txt, ads.txt, third-party-licenses.txt and Cloudflare _headers
  *
  * Settings come from .env or the build machine's environment variables (see .env.example):
  * SITE_URL, CONTACT_EMAIL, VITE_ADSENSE_CLIENT, VITE_ADSENSE_SLOT_PAGE.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,8 @@ const CONTACT = env.CONTACT_EMAIL || BRAND.contact.email;
 const AD_CLIENT = adsenseClient(env.VITE_ADSENSE_CLIENT);
 const AD_SLOT_PAGE = env.VITE_ADSENSE_SLOT_PAGE || '';
 const YEAR = new Date().getFullYear();
+/** Date of the current privacy policy and terms; change it whenever their text changes. */
+const POLICY_DATE = '28 December 2026';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -66,6 +68,7 @@ function page(opts: { path: string; title: string; description: string; body: st
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(opts.title)}</title>
 <meta name="description" content="${esc(opts.description)}">
+<meta name="author" content="${esc(BRAND.owner)}">
 <link rel="canonical" href="${esc(url)}">
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <meta name="theme-color" content="#ffffff">
@@ -97,8 +100,8 @@ ${opts.body}
 </main>
 <footer class="foot">
   <nav><a href="/districts/">All districts</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a><a href="${BRAND.repo}" rel="noopener">GitHub</a></nav>
-  <p>School list: Ministry of Education, Sri Lanka (2024 school census). School locations: <a href="https://giga.global/">Giga</a> (UNICEF &amp; ITU, CC BY 4.0) and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. ${esc(BRAND.name)} is an independent site, not affiliated with the Ministry of Education.</p>
-  <p>© ${YEAR} ${esc(BRAND.owner)}. ${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</p>
+  <p>School list: <a href="https://dmb.moe.gov.lk/">Ministry of Education, Sri Lanka</a> (2024 school census). School locations: <a href="https://giga.global/">Giga</a> (UNICEF &amp; ITU), via <a href="https://github.com/mmsalmanfaris/lanka-schools">lanka-schools</a>. ${esc(BRAND.name)} is an independent site, not affiliated with the Ministry of Education.</p>
+  <p>© ${YEAR} ${esc(BRAND.owner)}. ${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}. <a href="/about/#open-source">Code: MIT licence. School data: ODbL.</a></p>
 </footer>
 <script>${THEME_TOGGLE}</script>
 </body>
@@ -233,6 +236,9 @@ function infoPages(meta: SchoolIndex['meta']) {
   const WA = `${BRAND.contact.whatsappLink}?text=${encodeURIComponent(`Hi, about ${BRAND.name}: `)}`;
   const contactLine = `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a> or WhatsApp <a href="${esc(WA)}" rel="noopener">${esc(BRAND.contact.whatsapp)}</a> (messages only)`;
   const updated = meta.lastImport ? new Date(meta.lastImport.finishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const LICENCES = `${BRAND.repo}/blob/HEAD`; // HEAD = the default branch, whatever its name
+  const geocoderName = env.VITE_GEOCODER_URL?.includes('locationiq') ? 'LocationIQ' : 'OpenStreetMap Nominatim';
+  const geocoderPolicy = env.VITE_GEOCODER_URL?.includes('locationiq') ? 'https://locationiq.com/privacy' : 'https://osmfoundation.org/wiki/Privacy_Policy';
   write('/about/', page({
     path: '/about/',
     title: `About ${BRAND.name}`,
@@ -242,17 +248,23 @@ function infoPages(meta: SchoolIndex['meta']) {
 <p>${esc(BRAND.name)} helps parents in Sri Lanka find the government schools near their home. Set your home on the map, choose a distance, and see every National and Provincial school inside it, with its language medium, whether it is a boys', girls' or mixed school, and the grades it teaches. You can also see which schools are closer to your home than a school you have in mind.</p>
 <h2>Where the information comes from</h2>
 <ul>
-  <li><strong>School list:</strong> the Ministry of Education's 2024 lists of National and Provincial schools (school census 2024): ${num(meta.totals.schools)} schools.</li>
-  <li><strong>Locations:</strong> ${num(meta.totals.searchable)} schools are on the map, using the open school-location data published by <a href="https://giga.global/">Giga</a> (a UNICEF and ITU initiative, CC BY 4.0) and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, matched by name and district and checked automatically. Schools whose location could not be confirmed are listed but not shown on the map.</li>
-  <li><strong>Map:</strong> <a href="https://openfreemap.org/">OpenFreeMap</a>, © OpenMapTiles, data © OpenStreetMap contributors.</li>
+  <li><strong>School list:</strong> the Ministry of Education's 2024 lists of National and Provincial schools (school census 2024, from <a href="https://dmb.moe.gov.lk/">dmb.moe.gov.lk</a>): ${num(meta.totals.schools)} schools.</li>
+  <li><strong>Locations:</strong> ${num(meta.totals.searchable)} schools are on the map. Their locations come from the open school-location data of <a href="https://giga.global/">Giga</a> (a UNICEF and ITU initiative), as compiled in M.M. Salman Faris's <a href="https://github.com/mmsalmanfaris/lanka-schools">lanka-schools</a> project (MIT licence), plus a few locations added by hand. They were matched by name and district and checked automatically, and we changed and corrected some of them. Schools whose location could not be confirmed are listed but not shown on the map.</li>
+  <li><strong>Map:</strong> <a href="https://openfreemap.org/">OpenFreeMap</a>, © <a href="https://openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</li>
 </ul>
 ${updated ? `<p>Last updated ${esc(updated)}.</p>` : ''}
 <h2>What ${esc(BRAND.name)} does not do</h2>
 <p>Distances are straight lines, not travel distances. ${esc(BRAND.name)} does not calculate Grade 1 admission marks or predict whether a child will be admitted. For admissions, follow the Ministry of Education circulars and contact the school or zonal education office.</p>
-<p>${esc(BRAND.name)} is an independent website, created and run by ${esc(BRAND.owner)}. It is not affiliated with the Ministry of Education or any school. If you find a mistake, please <a href="/contact/">tell us</a> by email or WhatsApp.</p>
-<h2>Open source</h2>
-<p>${esc(BRAND.name)}'s code is open source under the MIT licence, on <a href="${BRAND.repo}">GitHub</a>. Anyone can <a href="${BRAND.repo}/issues/new/choose">report a missing school or a correction</a> there; every school page has a <em>Suggest a correction</em> link that fills in the school's details.</p>
-<p>${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</p>`,
+<p>${esc(BRAND.name)} is an independent website, created and run by ${esc(BRAND.owner)}. It is not affiliated with or endorsed by the Ministry of Education, Giga or any school. If you find a mistake, please <a href="/contact/">tell us</a>.</p>
+<h2 id="open-source">Open source and open data</h2>
+<p>${esc(BRAND.name)} is open source, on <a href="${BRAND.repo}">GitHub</a>:</p>
+<ul>
+  <li><strong>Code:</strong> <a href="${LICENCES}/LICENSE">MIT licence</a>.</li>
+  <li><strong>School data</strong> (the school list with locations): <a href="${LICENCES}/data/LICENSE.md">Open Database Licence (ODbL) 1.0</a>, crediting the sources above.</li>
+  <li><strong>Software we use:</strong> React, Leaflet, React Leaflet, MapLibre and others, under their own licences (<a href="/third-party-licenses.txt">full licence texts</a>).</li>
+</ul>
+<p>Anyone can <a href="${BRAND.repo}/issues/new/choose">report a missing school or a correction</a>; every school page has a <em>Suggest a correction</em> link that fills in the school's details.</p>
+<p>${esc(BRAND.name)}™ and the ${esc(BRAND.name)} logo are trademarks of ${esc(BRAND.owner)}. The open-source licences do not cover the name or logo.</p>`,
   }));
 
   write('/contact/', page({
@@ -268,7 +280,9 @@ ${updated ? `<p>Last updated ${esc(updated)}.</p>` : ''}
 </dl>
 <div class="actions"><a class="btn btn--primary" href="${esc(WA)}" rel="noopener">Message on WhatsApp</a><a class="btn" href="mailto:${esc(CONTACT)}">Send an email</a></div>
 <p class="note">Please contact us by WhatsApp message or email only; calls to this number are not answered.</p>
-<p>To report a school in the wrong place or a missing school, please include the school's name and census number (shown on its page) and, if you can, its correct location copied from Google Maps. If you use GitHub, you can also <a href="${BRAND.repo}/issues/new/choose">report it there</a>; every school page has a <em>Suggest a correction</em> link.</p>
+<h2>Reporting a school</h2>
+<p>Please include the school's name and census number (shown on its page) and what is wrong. For a location, the best is your phone's location while standing at the school gate, or the point from <a href="https://www.openstreetmap.org/">OpenStreetMap</a> (right-click the school's entrance and choose <em>Show address</em>; the coordinates appear on the left). Please don't copy locations from Google Maps: its terms don't allow reusing its content in other maps.</p>
+<p>If you use GitHub, you can also <a href="${BRAND.repo}/issues/new/choose">report it there</a>; every school page has a <em>Suggest a correction</em> link.</p>
 <p>We can't help with admissions to individual schools; please contact the school or the zonal education office.</p>`,
   }));
 
@@ -278,20 +292,33 @@ ${updated ? `<p>Last updated ${esc(updated)}.</p>` : ''}
     description: `How ${BRAND.name} handles your information, cookies and advertising.`,
     body: `${breadcrumb([['Home', '/'], ['Privacy', null]])}
 <h1>Privacy policy</h1>
-<p>Last updated ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
-<h2>Your home location</h2>
+<p>Last updated ${esc(POLICY_DATE)}.</p>
+<p>${esc(BRAND.name)} is run by ${esc(BRAND.owner)} in Sri Lanka, who is responsible for this website and the information described here. You don't need an account to use it, and we don't ask for your name.</p>
+<h2>Your home location and searches</h2>
 <p>The location you set on the map stays in your browser. Searches run on your own device; we do not receive or store your location. The page address (URL) contains the location and filters so that you can bookmark or share a search; anyone you share that link with can see them.</p>
-<p>If you search for an address, the text you type is sent to our address-search provider (${esc(env.VITE_GEOCODER_URL?.includes('locationiq') ? 'LocationIQ' : 'OpenStreetMap Nominatim')}) to find it on the map. If you use "your location", your browser asks for permission first and the position is used only on your device.</p>
+<p>If you search for an address, the text you type is sent to our address-search provider (${esc(geocoderName)}) to find it on the map. If you use "your location", your browser asks for permission first and the position is used only on your device.</p>
+<h2>Information stored in your browser</h2>
+<p>We remember your choice of light or dark mode in your browser's local storage. It is not sent to us.</p>
 <h2>Cookies and advertising</h2>
-<p>${esc(BRAND.name)} is free and paid for by advertising. We use Google AdSense to show ads. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visits to this and/or other sites on the internet.</p>
-<p>You can opt out of personalised advertising in <a href="https://www.google.com/settings/ads">Google Ads Settings</a>, or opt out of some third-party vendors' use of cookies at <a href="https://www.aboutads.info/choices/">www.aboutads.info</a>. Learn more about <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
+<p>${esc(BRAND.name)} is free and paid for by advertising. We use Google AdSense to show ads. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visits to this and/or other sites on the internet. Google and its partners may place and read cookies in your browser, or use web beacons or your IP address, to collect information as a result of showing ads here.</p>
+<p>You can opt out of personalised advertising in <a href="https://www.google.com/settings/ads">Google Ads Settings</a>, or opt out of some third-party vendors' use of cookies for personalised advertising at <a href="https://www.aboutads.info/choices/">www.aboutads.info</a>. Learn more about <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
 <p>Visitors in the European Economic Area, the UK and Switzerland are asked for consent before personalised ads are shown, through Google's consent message.</p>
-<h2>Services we use</h2>
+<h2>Services that receive information when you visit</h2>
+<p>Like any website, these services receive your IP address and basic browser details when your browser loads something from them:</p>
 <ul>
-  <li>Hosting: Cloudflare (standard server logs for security and performance).</li>
-  <li>Map: OpenFreeMap (map images are loaded from its servers).</li>
-  <li>Advertising: Google AdSense.</li>
+  <li><strong>Hosting:</strong> Cloudflare, which keeps standard logs for security and performance (<a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>).</li>
+  <li><strong>Map images:</strong> OpenFreeMap (<a href="https://openfreemap.org/privacy/">privacy policy</a>).</li>
+  <li><strong>Address search</strong> (only when you search an address): ${esc(geocoderName)} (<a href="${esc(geocoderPolicy)}">privacy policy</a>).</li>
+  <li><strong>Advertising:</strong> Google AdSense (<a href="https://policies.google.com/privacy">privacy policy</a>).</li>
 </ul>
+<h2>When you contact us</h2>
+<p>If you email us or send a WhatsApp message, we receive your email address or phone number and what you write. We use it only to reply and to correct the school information, and delete it when it is no longer needed. Reports made on GitHub are public.</p>
+<h2>Children</h2>
+<p>${esc(BRAND.name)} is meant for parents and guardians. We don't knowingly collect information from children.</p>
+<h2>Your choices and rights</h2>
+<p>You can ask us what information you have sent us, and ask us to correct or delete it, under Sri Lanka's Personal Data Protection Act. You can also block or delete cookies in your browser settings.</p>
+<h2>Changes</h2>
+<p>If this policy changes, we will update it on this page and change the date at the top.</p>
 <h2>Contact</h2>
 <p>Questions about privacy: ${contactLine}</p>`,
   }));
@@ -299,17 +326,34 @@ ${updated ? `<p>Last updated ${esc(updated)}.</p>` : ''}
   write('/terms/', page({
     path: '/terms/',
     title: `Terms of use | ${BRAND.name}`,
-    description: `Terms of use and disclaimer for ${BRAND.name}.`,
+    description: `Terms of use, disclaimer and licences for ${BRAND.name}.`,
     body: `${breadcrumb([['Home', '/'], ['Terms', null]])}
 <h1>Terms of use</h1>
-<p>${esc(BRAND.name)} is provided free, for general information, as is. We work to keep it accurate, but school details and locations come from public sources and may contain mistakes or be out of date.</p>
+<p>Last updated ${esc(POLICY_DATE)}. By using ${esc(BRAND.name)} you agree to these terms.</p>
+<h2>The service</h2>
+<p>${esc(BRAND.name)} is a free website, run by ${esc(BRAND.owner)}, that shows government schools in Sri Lanka on a map. It is provided for general information only.</p>
+<h2>Accuracy, and no admissions advice</h2>
 <ul>
-  <li>Distances are straight-line distances and are not the official measurement used for school admissions.</li>
-  <li>Nothing on this site is advice about, or a prediction of, school admissions. Check official Ministry of Education circulars and contact the school or zonal education office.</li>
-  <li>${esc(BRAND.name)} is not affiliated with the Ministry of Education or any school.</li>
-  <li>The ${esc(BRAND.name)} name, logo and website design are owned by ${esc(BRAND.owner)}. ${esc(BRAND.name)}™ is a trademark of ${esc(BRAND.owner)}.</li>
-  <li>School data: Ministry of Education, Sri Lanka. Locations: Giga (UNICEF &amp; ITU), CC BY 4.0, and OpenStreetMap contributors, ODbL.</li>
+  <li>School details come from the Ministry of Education's lists, and locations from open data (Giga, via lanka-schools) plus a few added by hand. We work to keep them accurate, but they may contain mistakes or be out of date. Please check important details with the school or the zonal education office.</li>
+  <li>Distances are straight-line distances. They are not the official measurement used for school admissions.</li>
+  <li>Nothing on this site is advice about, or a prediction of, school admissions. Follow the official Ministry of Education circulars.</li>
+  <li>${esc(BRAND.name)} is independent: it is not affiliated with or endorsed by the Ministry of Education or any school.</li>
 </ul>
+<h2>Ads and links</h2>
+<p>The site shows ads from Google and links to other websites. We don't control them or endorse what they offer.</p>
+<h2>Using the site fairly</h2>
+<p>Please don't try to disrupt the site or overload it with automated requests. The school data is published as an open file on <a href="${BRAND.repo}">GitHub</a>; use that instead of copying it from the site.</p>
+<h2>Licences and trademark</h2>
+<ul>
+  <li>The website's code is open source under the <a href="${LICENCES}/LICENSE">MIT licence</a>.</li>
+  <li>The school data is available under the <a href="${LICENCES}/data/LICENSE.md">Open Database Licence (ODbL) 1.0</a>. School list: Ministry of Education, Sri Lanka. Locations: Giga (UNICEF &amp; ITU), via lanka-schools © M.M. Salman Faris (MIT licence). Map: © OpenMapTiles, © OpenStreetMap contributors.</li>
+  <li>Software from others is used under its own licences (<a href="/third-party-licenses.txt">licence texts</a>).</li>
+  <li>${esc(BRAND.name)}™ and the ${esc(BRAND.name)} logo are trademarks of ${esc(BRAND.owner)}. These licences don't include the right to use them. If you publish your own version of the code, please use a different name and logo, and don't suggest that ${esc(BRAND.name)} endorses it.</li>
+</ul>
+<h2>Liability</h2>
+<p>The site and its data are provided "as is", without warranties of any kind. As far as the law allows, ${esc(BRAND.owner)} is not liable for any loss or damage arising from using the site or relying on its information.</p>
+<h2>Changes and governing law</h2>
+<p>We may change these terms by updating this page. These terms are governed by the laws of Sri Lanka.</p>
 <p>Contact: ${contactLine}</p>`,
   }));
 
@@ -382,6 +426,26 @@ function importIfEmpty() {
   if (schoolCount() === 0) throw new Error('The import found no schools; the site would be empty. Check data/sources/.');
 }
 
+/** Libraries bundled into the website. Their licences ask that their notices travel with copies. */
+const BUNDLED = ['react', 'react-dom', 'scheduler', 'leaflet', 'react-leaflet', '@react-leaflet/core', 'maplibre-gl', '@maplibre/maplibre-gl-leaflet'];
+
+function writeThirdPartyLicences() {
+  const parts = BUNDLED.map((name) => {
+    const dir = join(root, 'node_modules', name);
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version: string; license?: string; homepage?: string };
+    const file = readdirSync(dir).find((f) => /^licen[cs]e(\.(md|txt))?$/i.test(f));
+    if (!file) throw new Error(`No licence file found for ${name}`);
+    const head = `${name} ${pkg.version} (${pkg.license ?? 'see below'})${pkg.homepage ? `\n${pkg.homepage}` : ''}`;
+    return `${head}\n${'-'.repeat(72)}\n${readFileSync(join(dir, file), 'utf8').trim()}\n`;
+  });
+  writeFileSync(
+    join(dist, 'third-party-licenses.txt'),
+    `${BRAND.name} includes the following open-source software. Their licences and notices follow.\n` +
+      `${BRAND.name}'s own code: MIT licence, ${BRAND.repo}/blob/HEAD/LICENSE\n\n${'='.repeat(72)}\n\n` +
+      parts.join(`\n${'='.repeat(72)}\n\n`),
+  );
+}
+
 async function main() {
   if (!env.SITE_URL) console.warn(`! SITE_URL is not set (.env or environment); using ${SITE} for canonical links and the sitemap.`);
   importIfEmpty();
@@ -395,6 +459,7 @@ async function main() {
 
   // 2. app
   await build({ configFile: join(root, 'vite.config.ts'), mode: 'production', logLevel: 'warn' });
+  writeThirdPartyLicences();
 
   // 3. pages
   writeFileSync(join(dist, 'pages.css'), PAGES_CSS);

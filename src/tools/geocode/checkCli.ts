@@ -4,7 +4,7 @@
  * Runs the coordinate checks (see coordCheck.ts) on the imported schools and writes:
  *   data/import-reports/coordinate-check.csv   one row per issue
  *   data/import-reports/coordinate-check.html  a map to review them: every school coloured by district,
- *                                              flagged schools listed with a link to Google Maps
+ *                                              flagged schools listed with a link to OpenStreetMap
  * The import runs it automatically.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -45,10 +45,10 @@ export function runCoordinateCheck(db: DB, outDir = resolve(root, 'data/import-r
   writeFileSync(
     csvPath,
     [
-      'problem,census_no,school,district,zone,latitude,longitude,detail,google_maps',
+      'problem,census_no,school,district,zone,latitude,longitude,detail,openstreetmap',
       ...issues.map((i) =>
         [KIND_LABEL[i.kind], i.school.censusNo, i.school.name, i.school.district, i.school.zone, i.school.lat, i.school.lng, i.detail,
-          `https://www.google.com/maps/search/?api=1&query=${i.school.lat},${i.school.lng}`].map(q).join(','),
+          `https://www.openstreetmap.org/?mlat=${i.school.lat}&mlon=${i.school.lng}#map=18/${i.school.lat}/${i.school.lng}`].map(q).join(','),
       ),
     ].join('\n'),
   );
@@ -159,7 +159,7 @@ const map = L.map('map', { preferCanvas: true }).setView([7.85, 80.7], 8);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 L.geoJSON(D.land, { style: { color: '#9aa0a6', weight: 1, fillColor: '#f8f9fa', fillOpacity: 0.35 }, interactive: false }).addTo(map);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const gmaps = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+const osm = (lat, lng) => 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=18/' + lat + '/' + lng;
 
 const dots = D.points.map(([lat, lng, d, name]) =>
   L.circleMarker([lat, lng], { radius: 3, weight: 0, fillOpacity: 0.8, fillColor: D.colours[d] ?? '#5f6368' })
@@ -171,12 +171,12 @@ document.getElementById('byDistrict').onchange = (e) => dots.forEach((m, i) =>
 const markers = D.flagged.map((f) => L.circleMarker([f.lat, f.lng], { radius: 8, color: '#fff', weight: 2, fillColor: KIND_COLOUR[f.k], fillOpacity: 1 })
   .bindPopup('<b>' + esc(f.n) + '</b><br>' + esc(f.d) + ' district, ' + esc(f.z) + ' zone · census ' + esc(f.c) +
     '<br><br>' + esc(D.kinds[f.k]) + ': ' + esc(f.t) +
-    '<br><br><a href="' + gmaps(f.lat, f.lng) + '" target="_blank" rel="noopener">Open this point in Google Maps</a>')
+    '<br><br><a href="' + osm(f.lat, f.lng) + '" target="_blank" rel="noopener">Open this point in OpenStreetMap</a>')
   .addTo(map));
 
 const total = D.points.length;
 document.getElementById('lead').innerHTML = D.flagged.length
-  ? total.toLocaleString() + ' schools checked. <b>' + D.flagged.length + '</b> need a look. Click one to see it on the map, then open it in Google Maps to compare.'
+  ? total.toLocaleString() + ' schools checked. <b>' + D.flagged.length + '</b> need a look. Click one to see it on the map, then open it in OpenStreetMap to compare.'
   : '<span class="ok">All ' + total.toLocaleString() + ' schools passed.</span>';
 const list = document.getElementById('list');
 for (const k of Object.keys(D.kinds)) {

@@ -30,5 +30,6 @@ No GitHub? Email muqshidm@gmail.com or WhatsApp [+94 71 781 7445](https://wa.me/
 
 ## Licence
 
-[MIT](LICENSE) © Muqshid Mohamed. The SchoolRadius™ name and logo are not covered.
-School list: Ministry of Education, Sri Lanka (2024). Locations: [Giga](https://giga.global) (UNICEF & ITU, CC BY 4.0) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Code: [MIT](LICENSE) © Muqshid Mohamed. School data: [ODbL 1.0](data/LICENSE.md). Other software and data: [notices](THIRD-PARTY-NOTICES.md).
+School list: [Ministry of Education, Sri Lanka](https://dmb.moe.gov.lk/) (2024). Locations: [Giga](https://giga.global) (UNICEF & ITU), via [lanka-schools](https://github.com/mmsalmanfaris/lanka-schools) © M.M. Salman Faris (MIT).
+SchoolRadius™ and its logo are trademarks of Muqshid Mohamed and are not covered by these licences.

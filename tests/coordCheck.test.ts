@@ -64,4 +64,20 @@ describe('shared points', () => {
       'Koduwamadu Shakthi Vidyalaya',
     ]);
   });
+
+  const shared = (...names: string[]) =>
+    checkCoordinates(names.map((n) => school(n, 7.6, 81.6))).filter((i) => i.kind === 'shared').map((i) => i.school.name);
+
+  it.each([
+    ['Asikulam G.T.M.S.', 'Kothandar Nochchikkulam G.T.M.S.'],
+    ['Eralakulam G.T.M.S.', 'Mandur 16 G.T.M.S.'],
+    ['Alpha Sinhala Vidyalaya', 'Beta S.V.'],
+    ['Alpha Muslim Vidyalaya', 'Beta Mu.V.'],
+  ])('flags %s and %s, which have only the language or community word in common', (a, b) => {
+    expect(shared(a, b)).toEqual([a, b]);
+  });
+
+  it('still accepts one campus when the names share a place as well as the language word', () => {
+    expect(shared('Mandur Tamil Maha Vidyalaya', 'Mandur G.T.M.S.')).toEqual([]);
+  });
 });

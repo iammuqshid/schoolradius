@@ -10,7 +10,7 @@
  */
 import land from './sri-lanka-land.json';
 import { haversineKm } from '../../shared/geo';
-import { coreTokens } from './osmMatch';
+import { coreTokens, phonetic } from './osmMatch';
 
 export interface CheckSchool {
   id: number;
@@ -99,6 +99,9 @@ function neighbourFinder(schools: CheckSchool[]) {
   };
 }
 
+/** Words for a school's language or community ("G.T.M.S." expands to "tamil"): not a sign of one campus. */
+const COMMUNITY_WORDS = new Set(['tamil', 'sinhala', 'muslim'].map(phonetic));
+
 export function checkCoordinates(schools: CheckSchool[]): CheckIssue[] {
   const issues: CheckIssue[] = [];
   const near = neighbourFinder(schools);
@@ -168,7 +171,7 @@ export function checkCoordinates(schools: CheckSchool[]): CheckIssue[] {
     if (ss.length < 2) continue;
     // Schools on one campus share a name ("Rambuka M.V." and "Rambuka Primary School"): fine.
     // Schools from different places at one exact point mean the source used a placeholder.
-    const words = ss.map((s) => coreTokens(s.name));
+    const words = ss.map((s) => new Set([...coreTokens(s.name)].filter((t) => !COMMUNITY_WORDS.has(t))));
     const common = [...words[0]].some((w) => words.every((ws) => ws.has(w)));
     if (common) continue;
     for (const s of ss) {

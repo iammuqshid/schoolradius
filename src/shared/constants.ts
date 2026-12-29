@@ -39,8 +39,8 @@ export const DEFAULT_MAP_CENTER = { lat: 7.85, lng: 80.7 };
 export const DEFAULT_MAP_ZOOM = 8;
 
 export const RADIUS_PRESETS_KM = [1, 2, 3, 5, 10, 15] as const;
-/** Distance applied when home is picked by tapping the map while the distance is "Any distance". */
-export const TAP_RADIUS_KM = 5;
+/** Distance applied when home is picked by tapping the map or "Use my current location" while the distance is "Any distance". */
+export const PICK_RADIUS_KM = 5;
 export const MIN_RADIUS_KM = 0.1;
 export const MAX_RADIUS_KM = 50;
 

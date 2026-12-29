@@ -3,7 +3,7 @@ import type { LatLng, MetaResponse } from '../shared/types';
 import { formatRadius, mediumLabel, spanLabel } from '../shared/format';
 import { fetchMeta, loadIndex } from './api';
 import { haversineKm, isInSriLanka } from '../shared/geo';
-import { TAP_RADIUS_KM } from '../shared/constants';
+import { PICK_RADIUS_KM } from '../shared/constants';
 import { DEFAULT_FILTERS, isValidRadius, useSchoolSearch, type Filters } from './hooks/useSchoolSearch';
 import { useCloserSchools } from './hooks/useCloserSchools';
 import { useMediaQuery, useViewportHeight } from './hooks/useMedia';
@@ -107,6 +107,16 @@ export default function App() {
     },
     [isMobile],
   );
+  // Picking home by a map tap or "Use my current location" with no distance chosen starts at 5 km;
+  // a distance the user already chose is kept. Search results keep "Any distance".
+  const startAtPickRadius = useCallback(() => setFilters((f) => (f.radiusKm === null ? { ...f, radiusKm: PICK_RADIUS_KM } : f)), []);
+  const chooseFromSearchBar = useCallback(
+    (h: HomeLocation, how: 'search' | 'locate') => {
+      if (how === 'locate') startAtPickRadius();
+      changeHome(h);
+    },
+    [changeHome, startAtPickRadius],
+  );
   // A tap/drag on the map must land in Sri Lanka, near where schools are (not out at sea).
   const [mapNotice, setMapNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -130,11 +140,11 @@ export default function App() {
       }
       setMapNotice(null);
       // A tap on the map with no distance chosen starts at 5 km (a chosen distance is kept).
-      if (how === 'tap') setFilters((f) => (f.radiusKm === null ? { ...f, radiusKm: TAP_RADIUS_KM } : f));
+      if (how === 'tap') startAtPickRadius();
       changeHome({ ...p, label: null });
       return true;
     },
-    [changeHome],
+    [changeHome, startAtPickRadius],
   );
 
   const changeFilters = useCallback((f: Filters, opts?: { refit?: boolean }) => {
@@ -219,7 +229,7 @@ export default function App() {
       style={isMobile ? ({ '--sheet-h': `${sheetHeights[snap]}px` } as React.CSSProperties) : undefined}
     >
       <header className="topbar">
-        <SearchBar onChoose={changeHome} controls={searchControls} />
+        <SearchBar onChoose={chooseFromSearchBar} controls={searchControls} />
         <FilterChips filters={filters} onChange={changeFilters} districts={districts} yearSpans={meta?.yearSpans.map((y) => y.span) ?? []} />
         <ThemeToggle />
       </header>

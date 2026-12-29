@@ -41,7 +41,14 @@ export interface SearchControls {
   locate: () => void;
 }
 
-export function SearchBar({ onChoose, controls }: { onChoose: (home: HomeLocation) => void; controls?: React.Ref<SearchControls> }) {
+export function SearchBar({
+  onChoose,
+  controls,
+}: {
+  /** how: 'locate' when the home came from the device's location, else 'search'. */
+  onChoose: (home: HomeLocation, how: 'search' | 'locate') => void;
+  controls?: React.Ref<SearchControls>;
+}) {
   // Phones: shorter hint so it fits beside the logo and the light/dark switch.
   const narrow = useMediaQuery('(max-width: 760px)');
   const [q, setQ] = useState('');
@@ -134,7 +141,7 @@ export function SearchBar({ onChoose, controls }: { onChoose: (home: HomeLocatio
       void runSearch();
       return;
     }
-    onChoose({ lat: o.lat!, lng: o.lng!, label: o.title });
+    onChoose({ lat: o.lat!, lng: o.lng!, label: o.title }, 'search');
     setQ('');
     setSearched(null);
     setMessage(null);
@@ -175,7 +182,7 @@ export function SearchBar({ onChoose, controls }: { onChoose: (home: HomeLocatio
           setOpen(true);
           return;
         }
-        onChoose({ lat, lng, label: 'your current location' });
+        onChoose({ lat, lng, label: 'your current location' }, 'locate');
       },
       (err) => {
         setBusy(null);
